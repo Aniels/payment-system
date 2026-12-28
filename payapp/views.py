@@ -1,43 +1,51 @@
-from django.shortcuts import render, redirect, HttpResponse
 from django.contrib.auth.decorators import login_required
-from register.models import Account
-from .froms import Transaction_form, Request_form
-from payapp.models.transaction import Transaction
+from django.db import transaction
+from django.http import HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect
+from django.views.decorators.http import require_POST
+
+from .froms import Request_form, Transaction_form
+from .models.transaction import PaymentRejected, Transaction
 
 
 @login_required
+@require_POST
 def transfer(request):
-    if request.method == 'POST':
-        form = Transaction_form(request.POST)
-        if form.is_valid():
-            sender = Account.objects.get(username=request.user.username)
-            form.instance.sender = sender
-            form.instance.currency = sender.currency
-            instance = form.save()
-            if instance.execute():
-                return redirect('profile')
-            else:
-                return redirect('home')
+    form = Transaction_form(request.POST)
+    if not form.is_valid():
+        return HttpResponseBadRequest("Invalid payment")
+    form.instance.sender = request.user
+    try:
+        with transaction.atomic():
+            form.save().execute(payer_id=request.user.pk)
+    except PaymentRejected as exc:
+        return HttpResponseBadRequest(str(exc))
+    return redirect("profile")
 
 
 @login_required
+@require_POST
 def require_transfer(request):
-    if request.method == 'POST':
-        form = Request_form(request.POST)
-        if form.is_valid():
-            recipient = Account.objects.get(username=request.user.username)
-            form.instance.recipient = recipient
-            form.instance.currency = recipient.currency
-            form.instance.is_request = True
-            form.save()
-            return redirect('profile')
-        return redirect('/')
-    return HttpResponse('method should be POST')
+    form = Request_form(request.POST)
+    if not form.is_valid() or form.instance.sender_id == request.user.pk:
+        return HttpResponseBadRequest("Invalid request")
+    form.instance.recipient = request.user
+    form.instance.is_request = True
+    form.save()
+    return redirect("profile")
 
 
 @login_required
+@require_POST
 def execute_requirement(request):
-    target = Transaction.objects.get(pk=request.POST['require_pk'])
-    target.execute()
-    return redirect('profile')
-
+    key = request.POST.get("require_pk", "")
+    if not key.isascii() or not key.isdecimal() or len(key) > 18:
+        return HttpResponseBadRequest("Invalid request ID")
+    payment = get_object_or_404(
+        Transaction, pk=key, sender=request.user, is_request=True, is_executed=False
+    )
+    try:
+        payment.execute(payer_id=request.user.pk)
+    except PaymentRejected as exc:
+        return HttpResponseBadRequest(str(exc))
+    return redirect("profile")

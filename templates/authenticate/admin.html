@@ -45,10 +45,12 @@
 
     <div class="transfer panel">
         <h3>Admin Register</h3>
+        {% if user.is_superuser %}
         <form action="{% url 'admin_register' %}" method="post">
             {% csrf_token %}
             {{ form.as_p }}
             <input type="submit" value="Submit">
         </form>
+        {% endif %}
     </div>
 {% endblock admin %}
