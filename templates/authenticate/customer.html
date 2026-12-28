@@ -28,6 +28,7 @@
             <h3>make a requirement to other user</h3>
             <form action="{% url 'require_transfer' %}" method="post">
                 {% csrf_token %}
+                <p>Enter the amount in the payer’s currency.</p>
                 {{ request_form.as_p }}
                 <input type="submit" value="Submit">
             </form>

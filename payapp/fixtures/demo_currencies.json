@@ -1,0 +1,4 @@
+[
+  {"model":"payapp.currency","pk":1,"fields":{"currency_code":"GBP","symbol":"£","country":"United Kingdom","rate":1}},
+  {"model":"payapp.currency","pk":2,"fields":{"currency_code":"USD","symbol":"$","country":"United States","rate":1.25}}
+]

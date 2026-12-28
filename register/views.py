@@ -1,7 +1,9 @@
 from django.contrib.auth import authenticate, login, logout
-from django.http import Http404
+from decimal import Decimal, ROUND_HALF_UP
+from django.http import HttpResponseBadRequest, HttpResponseForbidden
+from django.views.decorators.http import require_POST
 from django.shortcuts import redirect, render
-from payapp.models.currency import Currency
+
 
 from .forms import LoginForm, RegistrationForm
 
@@ -12,26 +14,24 @@ def register(request):
     form = RegistrationForm(request.POST)
     if not form.is_valid():
         return redirect('register')
-    currency_code = form.cleaned_data.get('currency')
-    print(currency_code)
-    if currency_code != 'GBP':
-        print(currency_code)
-        form.instance.balance = (
-            form.instance.balance * Currency.objects.get(currency_code=currency_code).rate
-        )
+    rate = Decimal(str(form.cleaned_data["currency"].rate))
+    if not rate.is_finite() or not 0 < rate < 10**9:
+        return HttpResponseBadRequest("Invalid currency rate")
+    form.instance.balance = (Decimal(1000) * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     form.save()
     return redirect('login')
 
 
+@require_POST
 def admin_register(request):
-    if request.method == 'POST':
-        form = RegistrationForm(request.POST)
-        if form.is_valid():
-            form.instance.is_staff = True
-            form.save()
-            return redirect('profile')
-        return Http404
-
+    if not request.user.is_superuser:
+        return HttpResponseForbidden()
+    form = RegistrationForm(request.POST)
+    if not form.is_valid():
+        return HttpResponseBadRequest("Invalid staff registration")
+    form.instance.is_staff = True
+    form.save()
+    return redirect("profile")
 
 
 def login_view(request):
