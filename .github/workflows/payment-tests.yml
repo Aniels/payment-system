@@ -14,3 +14,11 @@ jobs:
       - run: python manage.py check
       - run: python manage.py makemigrations --check --dry-run
       - run: python manage.py test payapp
+  postgres-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f experiments/Dockerfile -t paypulse-lab .
+      - run: |
+          docker run --rm --network none paypulse-lab --smoke --repeat 1 --output /tmp/smoke.jsonl > smoke.jsonl
+          python3 -m experiments.report smoke.jsonl >> "$GITHUB_STEP_SUMMARY"

@@ -43,3 +43,9 @@ Tests include an injected credit failure after debit, stale approval replay, aut
 The app starts with a new local.sqlite3. Load demo currencies only on a fresh database. Never load the historical db.webapps into a public service. For legacy data, back up first and audit fractional cents, limits, balances and pending requests before applying the decimal migrations to a copy. Compare totals per currency afterward. Previously committed keys must be rotated wherever reused.
 
 Before considering real funds, add direct-transfer idempotency keys, immutable double-entry postings with FX snapshots, reconciliation, and concurrency tests against PostgreSQL. SQLite lacks row-level locks and can return busy errors. Rates still use floating-point storage. The demo grants funds on registration and provides no external settlement.
+
+## PostgreSQL concurrency lab
+
+[Run the isolated experiment](experiments/README.md) · [Local measurements](experiments/results.md) · [Raw JSONL](experiments/local.jsonl)
+
+The lab measures approval settlement under contention, including duplicate approvals, insufficient funds and opposing transfers. No Azure credentials or existing database are needed.
